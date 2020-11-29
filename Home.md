@@ -45,7 +45,7 @@ The graphs below summarize two observations from three 2 minute TCP `iperf3` ses
 
 In half of the periods there are ~400 SLS frame transmissions by the AP, up to a maximum of 2109. The interval between SLSes - which encompass ~70 SLS frame exchanges each - can be as low as 1 msec in 25% of the cases. The bars in (c) show that sweep dumps only capture a small fraction of the actual SLSes.
 
-![](http://github.com/adamiaonr/lede-ad7200/blob/release/logos/sls-frame-summary.png)
+![](https://github.com/adamiaonr/lede-ad7200/blob/release/logos/sls-frame-summary.png)
 
 ### Possible solutions
 
