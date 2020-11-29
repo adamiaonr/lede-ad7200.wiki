@@ -1,15 +1,4 @@
-# Modifications to AD7200 drivers & firmware
-
-This fork of [seemoo-lab/lede-ad7200](https://github.com/seemoo-lab/lede-ad7200) includes modifications to the `wil6210` driver, namely:
-
-1. Addition of DMG `wlan.fixed.timestamp` timestamps to sweep dumps
-2. Sending sweep dumps via UDP in binary format, directly from the kernel space
-
-This README explains modification 1. Modification 2 ended up being a pointless exercise, so I'll leave an explanation for later. It can still be interesting if you want to learn how to modify the `wil6210` driver.
-
-These modifications should be used together with changes to the `wil6210` firmware, available [here](https://github.com/adamiaonr/nexmon-arc).
-
-## Problem
+# Problem
 
 Say you want to validate the sector choice made by the Talon AD7200 during a particular sector sweep.
 Assume that we want to validate the choice of Tx sector of the AP, given the feedback from the client. 
@@ -27,7 +16,7 @@ With the tools we have at our disposal, we can easily get each piece of informat
 However, since each piece of info is captured in two different machines - let's call them **M1** and **M2** - we must link a set of SNR values in a sweep dump file to a particular SLS Feedback frame in the .pcap file.
 This is a particularly difficult task, because SLS frames do not have sequence numbers that can be used as a merging key.
 
-### Using timestamps to link sweep dumps and SLS feedback frames
+## Using timestamps to link sweep dumps and SLS feedback frames
 
 It is very tricky to use system-level timestamps independently taken on different machines as a merging key between sweep dumps and SLS feedback frames in a .pcap file. To make it clear, by 'system-level timestamps' I mean the numbers you get from calling `time(NULL)` in C program or running `date +"%s%N"` in the shell.
 
@@ -47,7 +36,7 @@ In half of the periods there are ~400 SLS frame transmissions by the AP, up to a
 
 ![](https://github.com/adamiaonr/lede-ad7200/blob/release/logos/sls-frame-summary.png)
 
-### Possible solutions
+## Possible solutions
 
 Ideally, we'd like to come up with a merging key such that:
 
@@ -64,44 +53,3 @@ Ideally, we'd like to come up with a merging key such that:
 | t4 | SLS 2 list | | t5' | key 3 |
 | t5 | key 3 | | ... | ... |
 | ... | ... | | ... | ... |
-
-## "Solution"
-
-**TL;DR:** Tried using DMG timestamps as the key, but it doesn't work very well, definitely not for all SLSes.
-
-
-
-## Usage instructions
-
-1. Build and flash an AD7200 router with a DMG-capable LEDE image. Using the [dmg-timestamp branch](https://github.com/adamiaonr/lede-ad7200/tree/dmg-timestamp), follow the same procedure as described in [[1]](https://github.com/seemoo-lab/lede-ad7200).
-
-2. Use [this nexmon-arc branch](https://github.com/adamiaonr/nexmon-arc) to compile a DMG-capable version of the `wi6210.fw` firmware, and copy it to the router's `/lib/firmware` folder.
-This will allow the AD7200 router to capture DMG timestamps and include the last seen DMG timestamp on sweep dump records.
-
-3. Power-cycle the router to make the firmware change effective and re-login.
-
-4. Running `cat /sys/kernel/debug/ieee80211/phy2/wil6210/sweep_dump` should now show an extra column with the title `tmstmp`, similar to the following:
-
-```
-Counter: 1661 swps, 16144 pkts
-Sector Sweep Dump: {
- [ctr: 1635 src: 70:4f:57:72:b2:52 sec:   1 cdown:  34 dir: 1 snr:  17.25 dB (0x0114) tmstmp: 2406195860]
- [ctr: 1635 src: 70:4f:57:72:b2:52 sec:   2 cdown:  33 dir: 1 snr:  15.94 dB (0x00ff) tmstmp: 2406195860]
- [ctr: 1635 src: 70:4f:57:72:b2:52 sec:   3 cdown:  32 dir: 1 snr:  15.81 dB (0x00fd) tmstmp: 2406195860]
- [ctr: 1635 src: 70:4f:57:72:b2:52 sec:   4 cdown:  31 dir: 1 snr:  15.38 dB (0x00f6) tmstmp: 2406195860]
- [ctr: 1635 src: 70:4f:57:72:b2:52 sec:   5 cdown:  30 dir: 1 snr:  19.00 dB (0x0130) tmstmp: 2406195860]
- (...)
-```
-
-**(Optional)** If you'd like to try out further changes to the wil6210 driver after the initial compilation, you can directly modify the `debugfs.c` and/or `sweep_info.h` source files, re-compile the kernel module and then re-install it as a `.ipk` file via `opkg`. 
-Follow these steps:
-
-1. Modify the source files as required. The files are in the directory build\_dir/target-arm\_cortex-a15+neon-vfpv4\_musl-1.1.16\_eabi/linux-ipq806x/compat-wireless-2017-01-31/drivers/net/wireless/ath/wil6210
-	
-2. Run `make V=1` to compile your changes
-	
-3. Copy the file bin/targets/ipq806x/generic/packages/kmod-wil6210\_4.4.167+2017-01-31-14\_arm\_cortex-a15\_neon-vfpv4.ipk to the router's `/tmp` folder.
-
-4. In the router install the kernel module by running `opkg install --force-reinstall /tmp/kmod-wil6210_4.4.167\+2017-01-31-14_arm_cortex-a15_neon-vfpv4.ipk`.
-
-## Results 
